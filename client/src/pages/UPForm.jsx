@@ -26,7 +26,7 @@ const UPform = () => {
     useEffect(() => {
         (async () => {
             try {
-                const res = await fetch(${import.meta.env.VITE_API_URL}/latest_analysis");
+                const res = await fetch("${import.meta.env.VITE_API_URL}/latest_analysis");
                 if (!res.ok) return; // no analysis yet
                 const data = await res.json();
                 setState({
@@ -130,7 +130,7 @@ const UPform = () => {
         });
 
         try {
-            const res = await fetch("http://127.0.0.1:5000/recommend_cards", {
+            const res = await fetch("${import.meta.env.VITE_API_URL}/recommend_cards", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -311,4 +311,5 @@ const UPform = () => {
 };
 
 export default UPform;
+
 
