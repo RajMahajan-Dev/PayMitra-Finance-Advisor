@@ -75,7 +75,7 @@ export default function AIAdvisor() {
 
   async function fetchRecommendedCards(category_summary) {
     try {
-      const res = await fetch("http://127.0.0.1:5000/recommend_cards", {
+      const res = await fetch("${import.meta.env.VITE_API_URL}/recommend_cards", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ category_summary }),
@@ -373,3 +373,4 @@ export default function AIAdvisor() {
     </div>
   );
 }
+
