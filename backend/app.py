@@ -5,7 +5,9 @@ import re
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import pdfplumber
-import fitz  # PyMuPDF
+from pdf2image import convert_from_path
+import base64
+import io
 import requests
 import pandas as pd
 # NEW: add sqlite3 for persistence
@@ -370,14 +372,24 @@ def get_latest_analysis():
 # ---------------------------------------------------------------------
 # IMAGE FALLBACK
 # ---------------------------------------------------------------------
+
 def pdf_page_to_image_b64(path, page_num):
     try:
-        doc = fitz.open(path)
-        page = doc.load_page(page_num - 1)
-        pix = page.get_pixmap(matrix=fitz.Matrix(2, 2))
-        b = pix.tobytes("png")
-        import base64
-        return base64.b64encode(b).decode("utf-8")
+        # Convert only the selected page
+        pages = convert_from_path(path, dpi=200, first_page=page_num, last_page=page_num)
+        if not pages:
+            return None
+
+        img = pages[0]
+
+        # Save to bytes
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        img_bytes = buf.getvalue()
+
+        # Encode to base64
+        return base64.b64encode(img_bytes).decode("utf-8")
+
     except Exception as e:
         print("ERROR converting PDF to image:", e)
         return None
@@ -599,6 +611,12 @@ def upload_pdf():
 # ROUTE 2 — process_pdf (FULL AI ANALYSIS)
 # ---------------------------------------------------------------------
 # Replace the return block to also persist analysis
+from flask import request, jsonify
+import time, os, io, base64
+from pdf2image import convert_from_path
+import pdfplumber
+
+
 @app.route("/process_pdf", methods=["POST"])
 def process_pdf():
     data = request.json
@@ -607,28 +625,52 @@ def process_pdf():
     if not pdf_path or not os.path.exists(pdf_path):
         return jsonify({"error": "PDF path invalid"}), 400
 
-    # Try TEXT extraction first
+    # ---- TEXT MODE ----
     pages = extract_pages_text(pdf_path)
-
     all_txn = []
 
-    if pages:  # TEXT MODE
+    if pages:
+        # TEXT MODE
         for page_num, text in pages:
             tx = gemini_process_text(page_num, text)
             all_txn.extend(tx)
             time.sleep(0.5)
-    else:  # IMAGE MODE
-        with fitz.open(pdf_path) as doc:
-            for page_num in range(1, len(doc) + 1):
-                img = pdf_page_to_image_b64(pdf_path, page_num)
-                if img:
-                    tx = gemini_process_image(page_num, img)
-                    all_txn.extend(tx)
-                time.sleep(0.5)
 
+    else:
+        # ---- IMAGE MODE ----
+        page_num = 1
+        while True:
+            try:
+                # Convert ONLY the current page to image
+                images = convert_from_path(
+                    pdf_path,
+                    dpi=200,
+                    first_page=page_num,
+                    last_page=page_num
+                )
+            except:
+                break  # no more pages
+
+            if not images:
+                break
+
+            # Convert the page image to base64
+            img = images[0]
+            buf = io.BytesIO()
+            img.save(buf, format="PNG")
+            img_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
+
+            # Process with Gemini Vision
+            tx = gemini_process_image(page_num, img_b64)
+            all_txn.extend(tx)
+
+            page_num += 1
+            time.sleep(0.5)
+
+    # ---- SUMMARIZE ----
     summary = summarize(all_txn)
 
-    # NEW: persist to DB
+    # ---- SAVE TO DB ----
     filename = os.path.basename(pdf_path)
     analysis_id = save_analysis(filename, pdf_path, all_txn, summary)
 
@@ -637,8 +679,9 @@ def process_pdf():
         "summary": summary,
         "analysis_id": analysis_id,
         "filename": filename,
-        "path": pdf_path,
+        "path": pdf_path
     })
+
 
 # NEW: fetch latest persisted analysis
 @app.route("/latest_analysis", methods=["GET"])
@@ -868,5 +911,6 @@ def loan_advisor_ai():
 
 if __name__ == "__main__":
     app.run(port=5000, debug=True)
+
 
 
