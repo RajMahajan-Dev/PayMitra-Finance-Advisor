@@ -26,7 +26,7 @@ const UPform = () => {
     useEffect(() => {
         (async () => {
             try {
-                const res = await fetch("http://127.0.0.1:5000/latest_analysis");
+                const res = await fetch(${import.meta.env.VITE_API_URL}/latest_analysis");
                 if (!res.ok) return; // no analysis yet
                 const data = await res.json();
                 setState({
@@ -77,7 +77,7 @@ const UPform = () => {
                 const formData = new FormData();
                 formData.append("pdf", pdfFile);
 
-                const uploadRes = await fetch("http://127.0.0.1:5000/upload_pdf", {
+                const uploadRes = await fetch("${import.meta.env.VITE_API_URL}/upload_pdf", {
                     method: "POST",
                     body: formData,
                 });
@@ -92,7 +92,7 @@ const UPform = () => {
             }
 
             // Proceed with analysis
-            const res = await fetch("http://127.0.0.1:5000/process_pdf", {
+            const res = await fetch("${import.meta.env.VITE_API_URL}/process_pdf", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ path }),
@@ -311,3 +311,4 @@ const UPform = () => {
 };
 
 export default UPform;
+
