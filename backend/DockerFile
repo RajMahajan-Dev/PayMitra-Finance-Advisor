@@ -1,0 +1,31 @@
+# Use Python 3.11 slim to maximize chance of prebuilt wheels for PyMuPDF
+FROM python:3.11-slim
+
+ENV PYTHONUNBUFFERED=1
+
+# Install system build deps needed if pip needs to build PyMuPDF (and common image libs)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    cmake \
+    pkg-config \
+    git \
+    swig \
+    libfreetype6-dev \
+    libjpeg-dev \
+    libopenjp2-7-dev \
+    zlib1g-dev \
+    libpng-dev \
+    tesseract-ocr \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+# Copy only requirements first for caching
+COPY backend/requirements.txt /app/requirements.txt
+RUN python -m pip install --upgrade pip setuptools wheel
+RUN pip install -r /app/requirements.txt
+
+# Copy app sources
+COPY backend /app
+
+# (Replace with your actual start command)
+CMD ["gunicorn", "app:app", "--bind", "0.0.0.0:8000"]
