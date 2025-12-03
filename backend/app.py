@@ -41,7 +41,7 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 DB_PATH = os.path.join(os.path.dirname(__file__), "analysis.db")
 
 # Changed MongoDB to cloud Atlas connection string
-MONGO_URI = "mongodb+srv://indttt9_db_user:yrSC!qQx.8FsZ3w@coupon-cluster.7iqxmit.mongodb.net/?appName=coupon-cluster"
+MONGO_URI = "mongodb+srv://indttt9_db_user:rajraj2151@coupon-cluster.7iqxmit.mongodb.net/?appName=coupon-cluster"
 client = MongoClient(MONGO_URI)
 
 db = client['paymitra']          # database name
@@ -912,6 +912,7 @@ def loan_advisor_ai():
 
 if __name__ == "__main__":
     app.run(port=5000, debug=True)
+
 
 
 
