@@ -13,6 +13,7 @@ const UPform = () => {
     const {
         pdfFile,
         pdfPath,
+        storageType,
         transactions,
         summary,
         cardRecs,
@@ -51,6 +52,7 @@ const UPform = () => {
             transactions: [],
             summary: null,
             pdfPath: "",
+            storageType: "temp",
             cardRecs: null,
         });
     };
@@ -71,59 +73,64 @@ const UPform = () => {
         });
 
         try {
-    // If we don't have a server path yet, upload the selected file first
-    let path = pdfPath;
-    let currentStorageType = storageType || "temp";  // ← DECLARE THIS FIRST
-    
-    if (!path && pdfFile) {  // ← OPENING BRACE 1
-        const formData = new FormData();
-        formData.append("pdf", pdfFile);
+            // If we don't have a server path yet, upload the selected file first
+            let path = pdfPath;
+            let currentStorageType = storageType || "temp";
+            
+            if (!path && pdfFile) {
+                const formData = new FormData();
+                formData.append("pdf", pdfFile);
 
-        const uploadRes = await fetch(`${import.meta.env.VITE_API_URL}/upload_pdf`, {
-            method: "POST",
-            body: formData,
-        });
-        const uploadData = await uploadRes.json();
-        
-        if (!uploadRes.ok) {
-            setState({ status: "Upload failed: " + (uploadData.error || "Unknown error"), loading: false });
-            return;
+                const uploadRes = await fetch(`${import.meta.env.VITE_API_URL}/upload_pdf`, {
+                    method: "POST",
+                    body: formData,
+                });
+                const uploadData = await uploadRes.json();
+                if (!uploadRes.ok) {
+                    setState({ status: "Upload failed: " + (uploadData.error || "Unknown error"), loading: false });
+                    return;
+                }
+                path = uploadData.path;
+                currentStorageType = uploadData.storage || "temp";
+                setState({ pdfPath: path, storageType: currentStorageType });
+                console.log(`✓ Uploaded to ${currentStorageType}: ${path}`);
+            }
+
+            // Proceed with analysis
+            const res = await fetch(`${import.meta.env.VITE_API_URL}/process_pdf`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ path, storage: currentStorageType }),
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                const statusMessage = data.cleanup_success 
+                    ? "✅ Analysis complete! PDF processed and deleted from storage."
+                    : "✅ Analysis complete! (Note: Storage cleanup may have failed)";
+                
+                setState({
+                    transactions: data.transactions,
+                    summary: data.summary,
+                    status: statusMessage,
+                    loading: false,
+                });
+                console.log(`✓ Analysis completed for ${data.filename}`);
+            } else {
+                setState({ 
+                    status: "❌ Processing failed: " + (data.error || "Unknown error"),
+                    loading: false 
+                });
+            }
+        } catch (err) {
+            console.error("Backend error:", err);
+            setState({ 
+                status: "❌ Error contacting backend. Please check your connection.",
+                loading: false 
+            });
         }
-        
-        // Extract path and storage from response
-        path = uploadData.path;
-        currentStorageType = uploadData.storage || "temp";
-        setState({ pdfPath: path, storageType: currentStorageType });
-        console.log(`✓ Uploaded to ${currentStorageType}: ${path}`);
-    }  // ← CLOSING BRACE 1
+    };
 
-    // Proceed with analysis - now includes storage type
-    const res = await fetch(`${import.meta.env.VITE_API_URL}/process_pdf`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path, storage: currentStorageType }),
-    });
-    const data = await res.json();  // ← MUST GET DATA HERE
-
-    if (res.ok) {
-        setState({
-            transactions: data.transactions,
-            summary: data.summary,
-            status: "✅ Analysis complete!",
-            loading: false,
-        });
-    } else {
-        setState({ 
-            status: "❌ Processing failed: " + data.error,
-            loading: false 
-        });
-    }
-} catch (err) {
-    setState({ 
-        status: "❌ Error contacting backend.",
-        loading: false 
-    });
-}
     // ===========================
     // STEP 3 — Card Recommendations
     // ===========================
@@ -320,8 +327,5 @@ const UPform = () => {
 };
 
 export default UPform;
-
-
-
 
 
