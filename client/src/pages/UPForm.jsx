@@ -82,22 +82,32 @@ const UPform = () => {
                     body: formData,
                 });
                 const uploadData = await uploadRes.json();
+                
+                // uploadData now contains:
+                // {
+                //   "filename": "20251203_103333_dummy_statement.pdf",
+                //   "message": "PDF uploaded to cloud storage", 
+                //   "path": "gs://paymitra_backend_files/pdfs/20251203_103333_dummy_statement.pdf",
+                //   "storage": "gcs"
+                // }
+                
                 if (!uploadRes.ok) {
-                    setState({ status: "Upload failed: " + (uploadData.error || "Unknown error") });
-                    setState({ loading: false });
+                    setState({ status: "Upload failed: " + (uploadData.error || "Unknown error"), loading: false });
                     return;
                 }
-                path = uploadData.path;
-                setState({ pdfPath: path });
-            }
-
-            // Proceed with analysis
-            const res = await fetch(`${import.meta.env.VITE_API_URL}/process_pdf`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ path }),
-            });
-            const data = await res.json();
+                
+                // Extract path and storage from response
+                path = uploadData.path;  // ← Gets GCS path
+                currentStorageType = uploadData.storage || "temp";  // ← Gets "gcs"
+                setState({ pdfPath: path, storageType: currentStorageType });
+                console.log(`✓ Uploaded to ${currentStorageType}: ${path}`);
+                
+                // Proceed with analysis - now includes storage type
+                const res = await fetch(`${import.meta.env.VITE_API_URL}/process_pdf`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ path, storage: currentStorageType }),  // ← Passes both
+                });
 
             if (res.ok) {
                 setState({
@@ -311,6 +321,7 @@ const UPform = () => {
 };
 
 export default UPform;
+
 
 
 
