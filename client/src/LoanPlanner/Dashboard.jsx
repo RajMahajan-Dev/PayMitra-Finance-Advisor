@@ -36,7 +36,7 @@ const Dashboard = () => {
     setStatus("Analyzing best split and strategies...");
     
     try {
-      const response = await axios.post('${import.meta.env.VITE_API_URL}/bestsplit', {
+      const response = await axios.post(`${import.meta.env.VITE_API_URL}/bestsplit`, {
         item_cost: formData.itemCost,
         cash: formData.cash,
         tenure: formData.tenure
@@ -145,4 +145,5 @@ const Dashboard = () => {
 };
 
 export default Dashboard;
+
 
