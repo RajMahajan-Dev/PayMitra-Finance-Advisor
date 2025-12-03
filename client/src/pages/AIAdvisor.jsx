@@ -136,7 +136,7 @@ export default function AIAdvisor() {
         summary,
       };
 
-      const res = await fetch("${import.meta.env.VITE_API_URL}/bestsplit", {
+      const res = await fetch("${import.meta.env.VITE_API_URL}/loan_advisor_ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -373,6 +373,7 @@ export default function AIAdvisor() {
     </div>
   );
 }
+
 
 
 
