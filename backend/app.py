@@ -29,9 +29,7 @@ CORS(app, origins=[
     "http://localhost:5173",
     "http://localhost:5174",
     "http://127.0.0.1:5173",
-    "http://127.0.0.1:5174",
-    "http://localhost:3000",
-    "http://127.0.0.1:5000"
+    "http://0.0.0.0
 ], supports_credentials=True)
 
 UPLOAD_FOLDER = "uploads"
@@ -912,6 +910,7 @@ def loan_advisor_ai():
 
 if __name__ == "__main__":
     app.run(port=5000, debug=True)
+
 
 
 
