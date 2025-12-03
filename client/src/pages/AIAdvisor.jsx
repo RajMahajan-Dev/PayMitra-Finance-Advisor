@@ -75,7 +75,7 @@ export default function AIAdvisor() {
 
   async function fetchRecommendedCards(category_summary) {
     try {
-      const res = await fetch("${import.meta.env.VITE_API_URL}/recommend_cards", {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/recommend_cards`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ category_summary }),
@@ -136,7 +136,7 @@ export default function AIAdvisor() {
         summary,
       };
 
-      const res = await fetch("${import.meta.env.VITE_API_URL}/loan_advisor_ai", {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/loan_advisor_ai`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -373,6 +373,7 @@ export default function AIAdvisor() {
     </div>
   );
 }
+
 
 
 
