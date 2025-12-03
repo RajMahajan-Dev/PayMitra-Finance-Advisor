@@ -253,6 +253,9 @@ class PurchaseOptimizer:
 
 optimizer = PurchaseOptimizer()
 
+@app.route("/", methods=["GET"])
+def home():
+    return "Backend running successfully!", 200
 
 @app.route('/bestsplit', methods=['POST'])
 def best_split():
@@ -910,6 +913,7 @@ def loan_advisor_ai():
 
 if __name__ == "__main__":
     app.run(port=5000, debug=True)
+
 
 
 
