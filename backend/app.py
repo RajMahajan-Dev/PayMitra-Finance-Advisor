@@ -5,45 +5,45 @@ import re
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import pdfplumber
-from pdf2image import convert_from_path
-import base64
-import io
+import fitz  # PyMuPDF
 import requests
 import pandas as pd
-# NEW: add sqlite3 for persistence
-# import sqlite3
 from datetime import datetime
 from pymongo import MongoClient
+from google.cloud import storage
+import tempfile
+
 # ---------------------------------------------------------------------
 # CONFIG
 # ---------------------------------------------------------------------
-
-API_KEY = os.getenv("GEMINI_API_KEY")   # <<< PUT YOUR KEY HERE
-
+API_KEY = "YOUR-GEMINI-API-KEY"
 GEN_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"
 
 app = Flask(__name__)
-# CORS(app)
 
-CORS(app, origins=[
-    "http://localhost:5173",
-    "http://localhost:5174",
-    "http://127.0.0.1:5173",
-    "http://0.0.0.0"
-], supports_credentials=True)
+# Allow all origins for production
+CORS(app, origins="*", supports_credentials=False)
 
 UPLOAD_FOLDER = "uploads"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
-# NEW: database path and initialization
-DB_PATH = os.path.join(os.path.dirname(__file__), "analysis.db")
-
-# Changed MongoDB to cloud Atlas connection string
-MONGO_URI = "mongodb+srv://indttt9_db_user:rajraj2151@coupon-cluster.7iqxmit.mongodb.net/?appName=coupon-cluster"
+# MongoDB Atlas connection
+MONGO_URI = "MONGO-DB-URL"
 client = MongoClient(MONGO_URI)
+db = client['paymitra']
+analyses_col = db['analyses']
 
-db = client['paymitra']          # database name
-analyses_col = db['analyses'] 
+# Google Cloud Storage configuration
+GCS_BUCKET_NAME = os.environ.get("GCS_BUCKET_NAME", "GCS-BUCKET-NAME")
+USE_GCS = os.environ.get("USE_GCS", "true").lower() == "true"
+
+def get_gcs_client():
+    """Get GCS client. Returns None if not configured."""
+    try:
+        return storage.Client()
+    except Exception as e:
+        print(f"GCS not configured: {e}")
+        return None 
 
 
 def init_db():
@@ -253,10 +253,11 @@ class PurchaseOptimizer:
 
 optimizer = PurchaseOptimizer()
 
-@app.route("/", methods=["GET"])
-def home():
-    return "Backend running successfully!", 200
-
+# ---------------------------------------------------------------------
+# Currently Not In Use - /bestsplit endpoint
+# This route is implemented but not connected to frontend
+# Frontend uses /loan_advisor_ai instead for loan planning
+# ---------------------------------------------------------------------
 @app.route('/bestsplit', methods=['POST'])
 def best_split():
     try:
@@ -374,24 +375,14 @@ def get_latest_analysis():
 # ---------------------------------------------------------------------
 # IMAGE FALLBACK
 # ---------------------------------------------------------------------
-
 def pdf_page_to_image_b64(path, page_num):
     try:
-        # Convert only the selected page
-        pages = convert_from_path(path, dpi=200, first_page=page_num, last_page=page_num)
-        if not pages:
-            return None
-
-        img = pages[0]
-
-        # Save to bytes
-        buf = io.BytesIO()
-        img.save(buf, format="PNG")
-        img_bytes = buf.getvalue()
-
-        # Encode to base64
-        return base64.b64encode(img_bytes).decode("utf-8")
-
+        doc = fitz.open(path)
+        page = doc.load_page(page_num - 1)
+        pix = page.get_pixmap(matrix=fitz.Matrix(2, 2))
+        b = pix.tobytes("png")
+        import base64
+        return base64.b64encode(b).decode("utf-8")
     except Exception as e:
         print("ERROR converting PDF to image:", e)
         return None
@@ -591,7 +582,7 @@ def recommend_cards():
 
 
 # ---------------------------------------------------------------------
-# ROUTE 1 — upload_pdf (store file)
+# ROUTE 1 — upload_pdf (store file to GCS)
 # ---------------------------------------------------------------------
 @app.route("/upload_pdf", methods=["POST"])
 def upload_pdf():
@@ -599,91 +590,165 @@ def upload_pdf():
         return jsonify({"error": "No file uploaded"}), 400
 
     file = request.files["pdf"]
-    path = os.path.join(UPLOAD_FOLDER, file.filename)
+    filename = file.filename
+    
+    gcs_client = get_gcs_client()
+    
+    if gcs_client:
+        # Upload to Google Cloud Storage
+        try:
+            bucket = gcs_client.bucket(GCS_BUCKET_NAME)
+            # Add timestamp to make filename unique
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            unique_filename = f"{timestamp}_{filename}"
+            blob = bucket.blob(f"pdfs/{unique_filename}")
+            
+            # Reset file pointer to beginning
+            file.stream.seek(0)
+            blob.upload_from_file(file.stream, content_type='application/pdf')
+            
+            gcs_path = f"gs://{GCS_BUCKET_NAME}/pdfs/{unique_filename}"
+            
+            print(f"✓ Uploaded to GCS: {gcs_path}")
+            
+            return jsonify({
+                "message": "PDF uploaded to cloud storage",
+                "filename": unique_filename,
+                "path": gcs_path,
+                "storage": "gcs"
+            })
+        except Exception as e:
+            print(f"✗ GCS upload failed: {e}")
+            return jsonify({"error": f"Upload failed: {str(e)}"}), 500
+    
+    # Fallback: Save to temporary local storage
+    path = os.path.join(UPLOAD_FOLDER, filename)
     file.save(path)
 
     return jsonify({
-        "message": "PDF uploaded",
-        "filename": file.filename,
-        "path": path
+        "message": "PDF uploaded to temporary storage (GCS not available)",
+        "filename": filename,
+        "path": path,
+        "storage": "temp"
     })
 
 
 # ---------------------------------------------------------------------
-# ROUTE 2 — process_pdf (FULL AI ANALYSIS)
+# ROUTE 2 — process_pdf (FULL AI ANALYSIS) - Downloads from GCS, processes, deletes
 # ---------------------------------------------------------------------
-# Replace the return block to also persist analysis
-from flask import request, jsonify
-import time, os, io, base64
-from pdf2image import convert_from_path
-import pdfplumber
-
-
 @app.route("/process_pdf", methods=["POST"])
 def process_pdf():
     data = request.json
     pdf_path = data.get("path")
+    storage_type = data.get("storage", "temp")
 
-    if not pdf_path or not os.path.exists(pdf_path):
-        return jsonify({"error": "PDF path invalid"}), 400
+    if not pdf_path:
+        return jsonify({"error": "PDF path not provided"}), 400
+    
+    temp_file = None
+    local_path = pdf_path
+    gcs_blob = None
+    
+    try:
+        # Download from GCS if needed
+        if storage_type == "gcs" and pdf_path.startswith("gs://"):
+            gcs_client = get_gcs_client()
+            if not gcs_client:
+                return jsonify({"error": "GCS not configured"}), 500
+            
+            # Extract bucket and blob path from gs:// URL
+            parts = pdf_path.replace("gs://", "").split("/", 1)
+            bucket_name = parts[0]
+            blob_path = parts[1]
+            
+            # Download to temp file
+            bucket = gcs_client.bucket(bucket_name)
+            gcs_blob = bucket.blob(blob_path)
+            
+            # Check if blob exists
+            if not gcs_blob.exists():
+                return jsonify({"error": "PDF file not found in cloud storage. Please upload again."}), 404
+            
+            temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
+            gcs_blob.download_to_filename(temp_file.name)
+            local_path = temp_file.name
+            print(f"Downloaded from GCS: {pdf_path} -> {local_path}")
+        
+        # Check if local file exists
+        if not os.path.exists(local_path):
+            return jsonify({"error": "PDF file not found. Please upload the file again."}), 400
 
-    # ---- TEXT MODE ----
-    pages = extract_pages_text(pdf_path)
-    all_txn = []
+        # Try TEXT extraction first
+        pages = extract_pages_text(local_path)
 
-    if pages:
-        # TEXT MODE
-        for page_num, text in pages:
-            tx = gemini_process_text(page_num, text)
-            all_txn.extend(tx)
-            time.sleep(0.5)
+        all_txn = []
 
-    else:
-        # ---- IMAGE MODE ----
-        page_num = 1
-        while True:
-            try:
-                # Convert ONLY the current page to image
-                images = convert_from_path(
-                    pdf_path,
-                    dpi=200,
-                    first_page=page_num,
-                    last_page=page_num
-                )
-            except:
-                break  # no more pages
+        if pages:  # TEXT MODE
+            for page_num, text in pages:
+                tx = gemini_process_text(page_num, text)
+                all_txn.extend(tx)
+                time.sleep(0.5)
+        else:  # IMAGE MODE
+            with fitz.open(local_path) as doc:
+                for page_num in range(1, len(doc) + 1):
+                    img = pdf_page_to_image_b64(local_path, page_num)
+                    if img:
+                        tx = gemini_process_image(page_num, img)
+                        all_txn.extend(tx)
+                    time.sleep(0.5)
 
-            if not images:
-                break
+        summary = summarize(all_txn)
 
-            # Convert the page image to base64
-            img = images[0]
-            buf = io.BytesIO()
-            img.save(buf, format="PNG")
-            img_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
+        # Persist to MongoDB (don't store GCS path since we're deleting the file)
+        filename = os.path.basename(pdf_path)
+        analysis_id = save_analysis(filename, "", all_txn, summary)
 
-            # Process with Gemini Vision
-            tx = gemini_process_image(page_num, img_b64)
-            all_txn.extend(tx)
+        # Clean up temporary files and GCS
+        cleanup_success = True
+        try:
+            # Delete temporary local file from GCS download
+            if temp_file and os.path.exists(temp_file.name):
+                os.remove(temp_file.name)
+                print(f"✓ Cleaned up local temp file: {temp_file.name}")
+            
+            # Delete PDF from Google Cloud Storage after processing
+            if storage_type == "gcs" and gcs_blob:
+                gcs_blob.delete()
+                print(f"✓ Deleted PDF from GCS: {pdf_path}")
+            
+            # Delete local temp file (if not GCS)
+            if storage_type == "temp" and os.path.exists(local_path):
+                os.remove(local_path)
+                print(f"✓ Cleaned up temp file: {local_path}")
+                
+        except Exception as e:
+            print(f"⚠ Warning: Cleanup error: {e}")
+            cleanup_success = False
 
-            page_num += 1
-            time.sleep(0.5)
-
-    # ---- SUMMARIZE ----
-    summary = summarize(all_txn)
-
-    # ---- SAVE TO DB ----
-    filename = os.path.basename(pdf_path)
-    analysis_id = save_analysis(filename, pdf_path, all_txn, summary)
-
-    return jsonify({
-        "transactions": all_txn,
-        "summary": summary,
-        "analysis_id": analysis_id,
-        "filename": filename,
-        "path": pdf_path
-    })
-
+        return jsonify({
+            "transactions": all_txn,
+            "summary": summary,
+            "analysis_id": analysis_id,
+            "filename": filename,
+            "storage_type": storage_type,
+            "cleanup_success": cleanup_success,
+            "message": "Analysis completed successfully. PDF deleted from storage."
+        })
+    
+    except Exception as e:
+        # Clean up temp files and GCS on error
+        try:
+            if temp_file and os.path.exists(temp_file.name):
+                os.remove(temp_file.name)
+            if storage_type == "gcs" and gcs_blob and gcs_blob.exists():
+                gcs_blob.delete()
+                print(f"✓ Deleted PDF from GCS on error: {pdf_path}")
+            if storage_type == "temp" and os.path.exists(local_path):
+                os.remove(local_path)
+        except Exception as cleanup_error:
+            print(f"⚠ Cleanup error: {cleanup_error}")
+        
+        return jsonify({"error": f"Processing failed: {str(e)}"}), 500
 
 # NEW: fetch latest persisted analysis
 @app.route("/latest_analysis", methods=["GET"])
@@ -694,15 +759,33 @@ def latest_analysis():
     return jsonify(latest), 200
 
 # ---------------------------------------------------------------------
-# HEALTH CHECK
+# ROOT & HEALTH CHECK
 # ---------------------------------------------------------------------
+@app.route("/")
+def home():
+    return jsonify({
+        "status": "PayMitra Backend Running",
+        "version": "1.0",
+        "endpoints": {
+            "health": "/health",
+            "pdf_upload": "/upload_pdf",
+            "pdf_process": "/process_pdf",
+            "latest_analysis": "/latest_analysis",
+            "recommend_cards": "/recommend_cards",
+            "loan_advisor_ai": "/loan_advisor_ai",
+            "bestsplit": "/bestsplit (Currently Not In Use)",
+        }
+    }), 200
+
 @app.route("/health")
 def health():
-    return "Backend running", 200
+    return jsonify({"status": "healthy", "message": "Backend running"}), 200
 
 
 # ---------------------------------------------------------------------
-# ROUTE 3 — save_optimizer_analysis
+# Currently Not In Use - Optimizer Analysis Persistence Routes
+# These routes save/retrieve bestsplit optimization results
+# Not currently used by frontend
 # ---------------------------------------------------------------------
 @app.route("/save_optimizer_analysis", methods=["POST"])
 def save_optimizer_analysis_route():
@@ -714,9 +797,6 @@ def save_optimizer_analysis_route():
         return jsonify({"error": "Failed to save optimizer analysis"}), 500
     return jsonify({"analysis_id": analysis_id}), 200
 
-# ---------------------------------------------------------------------
-# ROUTE 4 — latest_optimizer_analysis
-# ---------------------------------------------------------------------
 @app.route("/latest_optimizer_analysis", methods=["GET"])
 def latest_optimizer_analysis():
     latest = get_latest_optimizer_analysis()
@@ -725,12 +805,85 @@ def latest_optimizer_analysis():
     return jsonify(latest), 200
 
 # ---------------------------------------------------------------------
-# RUN SERVER (moved to bottom)
+# GEMINI-POWERED LOAN ADVISOR & OFFERS
 # ---------------------------------------------------------------------
+def gemini_process_load_advise(loan_amount, cash_available, tenure_months, bank_account, categories, monthly):
+    """
+    Generate AI-powered loan advice using Gemini
+    """
+    try:
+        net_financed = max(float(loan_amount or 0) - float(cash_available or 0), 0.0)
+        tenure = int(tenure_months or 0)
+        emi = int(net_financed / tenure) if tenure > 0 else int(net_financed)
+        
+        prompt = f"""
+You are a personal finance advisor in India.
+
+Task: Provide actionable loan repayment and savings advice.
+
+STRICT OUTPUT FORMAT (JSON only):
+{{
+  "overview": "string (1-2 sentences, advice summary)",
+  "emi": integer (monthly EMI in INR),
+  "est_benefit": integer (total estimated annual benefit in INR),
+  "actions": ["string", ...],  // 3-5 action items
+  "suggested_products": [
+    {{
+      "bank": "string",
+      "product": "string",
+      "reason": "string",
+      "categories": ["string", ...],
+      "est_annual_benefit": integer
+    }}
+  ]
+}}
+
+INPUTS:
+- loan_amount: ₹{int(loan_amount or 0)}
+- cash_available: ₹{int(cash_available or 0)}
+- net_financed: ₹{int(net_financed)}
+- tenure_months: {tenure}
+- emi: ₹{emi}
+- preferred_bank: {bank_account}
+- spending_categories: {json.dumps(categories or {}, ensure_ascii=False)}
+- monthly_summary: {json.dumps(monthly or {}, ensure_ascii=False)}
+
+GUIDANCE:
+- Recommend using existing card for top categories
+- Suggest auto-sweep FD for idle cash
+- Provide realistic benefit estimates (2-5% of annual EMI payments)
+- Keep language simple and actionable
+"""
+        
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.3,
+                "maxOutputTokens": 2048,
+                "responseMimeType": "application/json"
+            }
+        }
+        
+        r = requests.post(f"{GEN_URL}?key={API_KEY}", json=payload, timeout=60)
+        result = r.json()
+        
+        txt = result["candidates"][0]["content"]["parts"][0]["text"]
+        
+        if txt.strip().startswith("{"):
+            return json.loads(txt)
+        
+        # Try to extract JSON from response
+        match = re.search(r"\{[\s\S]*\}", txt)
+        if match:
+            return json.loads(match.group(0))
+        
+        return None
+        
+    except Exception as e:
+        print("gemini_process_load_advise error:", e)
+        return None
 
 
-# NEW: Gemini-powered advisor for savings/payment optimization
-# Helper: Gemini offers generator based on user inputs (do not modify gemini_process_load_advise)
 def gemini_generate_offers(loan_amount, cash_available, tenure_months, bank_account, categories):
     try:
         net_financed = max(float(loan_amount or 0) - float(cash_available or 0), 0.0)
@@ -912,12 +1065,7 @@ def loan_advisor_ai():
 
 
 if __name__ == "__main__":
-    app.run(port=5000, debug=True)
-
-
-
-
-
-
-
-
+    # Get port from environment variable (Cloud Run compatibility)
+    port = int(os.environ.get("PORT", 5000))
+    # Bind to 0.0.0.0 for Cloud Run
+    app.run(host="0.0.0.0", port=port, debug=False)
