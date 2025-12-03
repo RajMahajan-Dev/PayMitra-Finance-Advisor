@@ -16,7 +16,7 @@ const Dashboard = () => {
     const loadLatest = async () => {
       try {
         setStatus("Loading your last analysis...");
-        const res = await fetch("http://127.0.0.1:5000/latest_optimizer_analysis");
+        const res = await fetch("${import.meta.env.VITE_API_URL}/latest_optimizer_analysis");
         if (res.ok) {
           const data = await res.json();
           if (data?.result) setResults(data.result);
@@ -36,7 +36,7 @@ const Dashboard = () => {
     setStatus("Analyzing best split and strategies...");
     
     try {
-      const response = await axios.post('http://localhost:5000/bestsplit', {
+      const response = await axios.post('${import.meta.env.VITE_API_URL}/bestsplit', {
         item_cost: formData.itemCost,
         cash: formData.cash,
         tenure: formData.tenure
@@ -46,7 +46,7 @@ const Dashboard = () => {
       setStatus("Saving your analysis...");
       // Persist the result to backend MongoDB
       try {
-        await fetch("http://127.0.0.1:5000/save_optimizer_analysis", {
+        await fetch("${import.meta.env.VITE_API_URL}/save_optimizer_analysis", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -145,3 +145,4 @@ const Dashboard = () => {
 };
 
 export default Dashboard;
+
