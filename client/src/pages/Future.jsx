@@ -111,21 +111,23 @@ export default function FinancialAdvisorPro() {
 
   const calculateFinancialHealth = () => {
     const cash = Number(userProfile.cash || 0);
-    const inc = Number(userProfile.monthlyIncome || 1);
+    const inc = Number(userProfile.monthlyIncome || 0);
     const exp = Number(userProfile.monthlyExpenses || 0);
     const invest = Number(userProfile.investments || 0);
-
-    const savingsRate = ((inc - exp) / inc) * 100;
-    const liquidity = cash / (exp || 1);
-    const wealth = ((cash + invest) / (inc * 12)) * 100;
-
+    if (!inc && !exp) {
+      return { savingsRate: "-", liquidityRatio: "-", wealthScore: "-",
+               healthStatus: "Enter income and expenses" };
+    }
+    const savingsRate = inc > 0 ? ((inc - exp) / inc) * 100 : 0;
+    const liquidity = exp > 0 ? cash / exp : 0;
+    const wealth = inc > 0 ? ((cash + invest) / (inc * 12)) * 100 : 0;
     return {
       savingsRate: savingsRate.toFixed(1),
       liquidityRatio: liquidity.toFixed(2),
       wealthScore: wealth.toFixed(0),
       healthStatus:
-        savingsRate > 20 ? "Excellent" :
-        savingsRate > 10 ? "Good" : "Needs Improvement"
+        savingsRate >= 20 && liquidity >= 3 ? "Excellent" :
+        savingsRate >= 10 ? "Good" : "Needs Improvement"
     };
   };
 
@@ -198,17 +200,15 @@ export default function FinancialAdvisorPro() {
   //---------------------------------------------------------
   // PROFILE TAB
   //---------------------------------------------------------
-  const ProfileTab = () => {
-    const health = calculateFinancialHealth();
-
-    return (
+  const health = calculateFinancialHealth();
+  const profileTab = (
       <div className="space-y-6">
 
         {/* Cash */}
         <div>
           <label className="font-medium">Available Cash (₹)</label>
           <input
-            type="number"
+            type="number" inputMode="numeric" min="0"
             className="w-full border p-3 rounded-lg mt-1"
             value={userProfile.cash}
             onChange={(e) => setUserProfile({ ...userProfile, cash: e.target.value })}
@@ -220,7 +220,7 @@ export default function FinancialAdvisorPro() {
         <div>
           <label className="font-medium">Monthly Income (₹)</label>
           <input
-            type="number"
+            type="number" inputMode="numeric" min="0"
             className="w-full border p-3 rounded-lg mt-1"
             value={userProfile.monthlyIncome}
             onChange={(e) => setUserProfile({ ...userProfile, monthlyIncome: e.target.value })}
@@ -232,7 +232,7 @@ export default function FinancialAdvisorPro() {
         <div>
           <label className="font-medium">Monthly Expenses (₹)</label>
           <input
-            type="number"
+            type="number" inputMode="numeric" min="0"
             className="w-full border p-3 rounded-lg mt-1"
             value={userProfile.monthlyExpenses}
             onChange={(e) => setUserProfile({ ...userProfile, monthlyExpenses: e.target.value })}
@@ -282,18 +282,17 @@ export default function FinancialAdvisorPro() {
         </div>
 
       </div>
-    );
-  };
+  );
 
   //---------------------------------------------------------
   // PURCHASE TAB
   //---------------------------------------------------------
-  const PurchaseTab = () => (
+  const purchaseTab = (
     <div className="space-y-6">
       <div>
         <label className="font-medium">Purchase Amount (₹)</label>
         <input
-          type="number"
+          type="number" inputMode="numeric" min="0"
           className="w-full border p-3 rounded-lg mt-1"
           value={purchaseDetails.amount}
           onChange={(e) => setPurchaseDetails({ ...purchaseDetails, amount: e.target.value })}
@@ -370,9 +369,17 @@ export default function FinancialAdvisorPro() {
           ₹{(rec.netCost || rec.totalCost).toLocaleString("en-IN")}
         </p>
 
+        {rec.verdict && (
+          <p className="text-indigo-700 font-semibold">{rec.verdict}</p>
+        )}
         {rec.savings > 0 && (
           <p className="text-green-600 font-semibold">
-            Savings: ₹{rec.savings.toLocaleString("en-IN")}
+            Saves ₹{rec.savings.toLocaleString("en-IN")} vs paying cash price
+          </p>
+        )}
+        {rec.extraCost > 0 && (
+          <p className="text-red-600 font-semibold">
+            Extra cost ₹{rec.extraCost.toLocaleString("en-IN")} over the cash price
           </p>
         )}
 
@@ -439,8 +446,8 @@ export default function FinancialAdvisorPro() {
 
       {/* Content */}
       <div className="max-w-4xl mx-auto bg-white p-6 rounded-xl shadow">
-        {activeTab === "profile" && <ProfileTab />}
-        {activeTab === "purchase" && <PurchaseTab />}
+        {activeTab === "profile" && profileTab}
+        {activeTab === "purchase" && purchaseTab}
         {activeTab === "recommendations" && (
           <>
             {recommendations.length === 0 ? (

@@ -1040,51 +1040,181 @@ def loan_advisor_ai():
 # ---------------------------------------------------------------------
 # FUTURE ADVISOR (Gemini) - powers the Future page recommendation cards
 # ---------------------------------------------------------------------
-def future_fallback(profile, purchase, financial):
-    amount = float(purchase.get("amount") or 0)
-    cash = float(profile.get("cash") or 0)
+def _emi_amount(principal, annual_rate, months):
+    """Standard amortising EMI. Interest is on the reducing balance,
+    so total interest is far less than principal x rate."""
+    if principal <= 0 or months <= 0:
+        return 0.0
+    r = annual_rate / 1200
+    if r == 0:
+        return principal / months
+    return principal * r * (1 + r) ** months / ((1 + r) ** months - 1)
+
+
+def future_options(profile, purchase, financial):
+    """Every number here is computed from the user's own inputs and the
+    rates table. Gemini only writes the explanation text afterwards;
+    it never invents or changes a figure.
+
+    Rules that keep suggestions realistic:
+    - Cash option only when cash actually covers the price, and it is
+      flagged when it would eat into the emergency buffer
+      (3 months of expenses; 6 for freelancer/self-employed income).
+    - Card cashback is capped (5% effective, max Rs 2,500 per purchase)
+      because real cards cap category cashback, and the annual fee is
+      counted, so a card can honestly show as costing extra.
+    - EMI uses the amortising formula, not flat interest, and is
+      flagged when the EMI does not fit the monthly surplus
+      (income minus expenses).
+    - A save-first option shows how many months of surplus it takes to
+      buy without touching the emergency buffer.
+    - Options are ranked by true net cost, with unsafe options
+      (buffer drained / EMI unaffordable) pushed down the list.
+    """
+    def num(v):
+        try:
+            return float(v or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    amount = num(purchase.get("amount"))
+    cash = num(profile.get("cash"))
+    income = num(profile.get("monthlyIncome"))
+    expenses = num(profile.get("monthlyExpenses"))
+    credit = num(profile.get("creditScore")) or 750
+    employment = str(profile.get("employmentType") or "salaried")
+    urgency = str(purchase.get("urgency") or "medium")
+    surplus = income - expenses
+    buffer_months = 6 if employment in ("freelancer", "self-employed") else 3
+    emergency = expenses * buffer_months
     cards = (financial or {}).get("creditCards") or []
-    emis = (financial or {}).get("emiProviders") or []
+    emis = sorted((financial or {}).get("emiProviders") or [],
+                  key=lambda e: num(e.get("interestRate")) + num(e.get("processingFee")))
     recs = []
-    if cash >= amount and amount > 0:
+
+    def add(method, provider, typ, net, breakdown, pros, cons, reasoning,
+            action, safe=True):
+        net = round(net)
         recs.append({
-            "method": "Pay in full from cash", "provider": "Your savings",
-            "type": "cash", "netCost": amount, "totalCost": amount, "savings": 0,
-            "breakdown": "No interest, no fees. Keep an emergency buffer aside.",
-            "pros": ["Zero interest", "No debt"], "cons": ["Reduces liquid cash"],
-            "reasoning": "Your available cash covers the purchase.",
-            "actionRequired": "Pay directly and rebuild savings next month.",
-        })
-    for card in cards[:3]:
-        cashback = amount * float(card.get("cashback") or 0) / 100
-        fee = float(card.get("annualFee") or 0)
-        net = amount - cashback + fee
-        recs.append({
-            "method": f"Credit card + full repayment", "provider": card.get("name", "Card"),
-            "type": "card", "netCost": round(net), "totalCost": round(net),
+            "method": method, "provider": provider, "type": typ,
+            "netCost": net, "totalCost": net,
             "savings": round(max(amount - net, 0)),
-            "breakdown": f"Cashback {round(cashback)} minus annual fee {round(fee)}.",
-            "pros": ["Cashback/rewards", "Up to 50 days interest-free"],
-            "cons": ["Interest is high if not repaid in full"],
-            "reasoning": "Best when you repay the full bill on time.",
-            "actionRequired": "Pay with card, set autopay for full amount.",
+            "extraCost": round(max(net - amount, 0)),
+            "breakdown": breakdown, "pros": pros, "cons": cons,
+            "reasoning": reasoning, "actionRequired": action,
+            "_safe": safe,
         })
-    for emi in emis[:3]:
-        rate = float(emi.get("interestRate") or 12)
-        months = 12
-        interest = amount * rate / 100
-        fee = amount * float(emi.get("processingFee") or 0) / 100
-        total = amount + interest + fee
-        recs.append({
-            "method": f"EMI over {months} months", "provider": emi.get("name", "EMI"),
-            "type": "emi", "netCost": round(total), "totalCost": round(total),
-            "savings": 0,
-            "breakdown": f"Interest {round(interest)} + processing fee {round(fee)} at {rate}% p.a.",
-            "pros": ["Spreads the cost", "Keeps cash liquid"],
-            "cons": ["You pay interest", "Monthly commitment"],
-            "reasoning": "Useful when cash is tight but income is steady.",
-            "actionRequired": "Check eligibility and total payable before confirming.",
-        })
+
+    # 1. Pay cash in full (only if cash really covers it)
+    if amount > 0 and cash >= amount:
+        left = cash - amount
+        drains = expenses > 0 and left < emergency
+        add("Pay in full from cash", "Your savings", "cash", amount,
+            f"Price Rs {round(amount):,}. Cash left after paying: Rs {round(left):,}"
+            + (f", below your {buffer_months}-month emergency buffer of Rs {round(emergency):,}."
+               if drains else "."),
+            ["Zero interest and no fees", "No monthly commitment"],
+            (["Leaves you below a safe emergency buffer"] if drains
+             else ["Reduces liquid cash"]),
+            "Cheapest in rupees, but check the cash left behind."
+            if drains else "Your cash covers it and your emergency buffer stays intact.",
+            "Pay directly" + (" only if you can rebuild the buffer quickly." if drains else "."),
+            safe=not drains)
+
+    # 2. Save first, then buy without touching the buffer
+    if amount > 0 and surplus > 0:
+        need = amount + emergency - cash
+        months = 0 if need <= 0 else -(-need // surplus)
+        if months > 0:
+            add(f"Save for {int(months)} month(s), then pay cash", "Your monthly surplus",
+                "cash", amount,
+                f"Monthly surplus Rs {round(surplus):,} (income minus expenses). "
+                f"Saving it covers the price plus your Rs {round(emergency):,} buffer "
+                f"in about {int(months)} month(s). No interest paid.",
+                ["No interest, no debt", "Emergency buffer stays safe"],
+                ["You wait for the purchase"] +
+                (["Hard if this is urgent"] if urgency == "high" else []),
+                "Best when the purchase can wait and cash is tight today.",
+                f"Auto-transfer Rs {round(surplus):,} on salary day until you reach "
+                f"Rs {round(amount + emergency):,}.",
+                safe=months <= 24)
+
+    # 3. Credit card, repaid in full (cashback capped, fee counted)
+    def card_net(card):
+        benefit = min(amount * min(num(card.get("cashback")), 5) / 100, 2500)
+        return amount - benefit + num(card.get("annualFee")), benefit
+
+    for card in sorted(cards, key=lambda c: card_net(c)[0])[:2]:
+        net, benefit = card_net(card)
+        fee = num(card.get("annualFee"))
+        can_repay = cash + max(surplus, 0) >= amount
+        add("Credit card, repay in full", card.get("name", "Card"), "card", net,
+            f"Cashback about Rs {round(benefit):,} (capped, as real cards cap it) "
+            f"minus annual fee Rs {round(fee):,}. "
+            f"If you already own this card, your net cost is Rs {round(amount - benefit):,}.",
+            ["Cashback/rewards", "Up to ~50 days interest-free"],
+            ["Card interest is very high if the full bill is not paid"] +
+            ([] if can_repay else ["Your cash plus one month surplus may not cover the bill"]),
+            "Worth it only when the full bill is repaid on time"
+            + (" and the fee is already paid." if fee > benefit else "."),
+            "Pay by card and set autopay for the full statement amount.",
+            # Repaying the bill drains cash the same way paying cash does,
+            # so it is only "safe" if the emergency buffer survives.
+            safe=can_repay and not (expenses > 0 and cash - amount < emergency))
+
+    # 4. EMI on the full amount, cheapest provider, 6 and 12 months
+    if emis and amount > 0:
+        emi = emis[0]
+        rate, fee_pct = num(emi.get("interestRate")), num(emi.get("processingFee"))
+        for months in (6, 12):
+            monthly = _emi_amount(amount, rate, months)
+            interest = monthly * months - amount
+            fee = amount * fee_pct / 100
+            affordable = surplus > 0 and monthly <= surplus
+            add(f"EMI over {months} months", emi.get("name", "EMI"), "emi",
+                amount + interest + fee,
+                f"EMI Rs {round(monthly):,}/month at {rate}% p.a. on reducing balance: "
+                f"interest Rs {round(interest):,} + processing fee Rs {round(fee):,}. "
+                + (f"Your monthly surplus is Rs {round(surplus):,}."
+                   if surplus > 0 else "Add income and expenses to check affordability."),
+                ["Spreads the cost", "Keeps your cash buffer untouched"],
+                [f"Costs Rs {round(interest + fee):,} extra"] +
+                ([] if affordable else ["EMI is more than your monthly surplus"]),
+                "Sensible only if the EMI fits your surplus with room to spare.",
+                "Confirm the total payable on the checkout screen matches this figure.",
+                safe=affordable)
+
+    # 5. Part cash (only cash above the buffer) + EMI for the rest
+    usable = max(cash - emergency, 0)
+    if emis and 0 < usable < amount:
+        rest = amount - usable
+        emi = emis[0]
+        rate, fee_pct = num(emi.get("interestRate")), num(emi.get("processingFee"))
+        monthly = _emi_amount(rest, rate, 12)
+        interest = monthly * 12 - rest
+        fee = rest * fee_pct / 100
+        add("Part cash + EMI for the rest", emi.get("name", "EMI"), "emi",
+            amount + interest + fee,
+            f"Pay Rs {round(usable):,} from cash above your buffer, finance "
+            f"Rs {round(rest):,} over 12 months at {rate}% p.a.: EMI Rs {round(monthly):,}, "
+            f"interest Rs {round(interest):,} + fee Rs {round(fee):,}.",
+            ["Lower interest than full EMI", "Emergency buffer stays safe"],
+            ["Still a monthly commitment"],
+            "A middle path when you have some spare cash but not the full price.",
+            "Pay the cash part first, then take EMI only for the balance.",
+            safe=surplus > 0 and monthly <= surplus)
+
+    if credit and credit < 650:
+        for r in recs:
+            if r["type"] in ("card", "emi"):
+                r["cons"] = r["cons"] + [f"Credit score {int(credit)} may mean rejection or a higher rate"]
+
+    # Rank: safe options first, then by true net cost
+    recs.sort(key=lambda r: (not r["_safe"], r["netCost"]))
+    for i, r in enumerate(recs):
+        r["verdict"] = ("Best option for your numbers" if i == 0 else
+                        "Good alternative" if r["_safe"] else "Use with caution")
+        del r["_safe"]
     return recs[:7]
 
 
@@ -1097,23 +1227,28 @@ def future_advisor():
     if not purchase.get("amount"):
         return jsonify({"error": "Purchase amount is required"}), 400
 
-    if API_KEY:
+    recs = future_options(profile, purchase, financial)
+    source = "computed"
+
+    # Gemini only explains the computed options in simple words.
+    # It is not allowed to change any number.
+    if API_KEY and recs:
         prompt = f"""
-You are a personal finance advisor in India.
-Return ONLY a JSON array of exactly 7 purchase recommendations.
-Each item must have: method, provider, type (cash|card|emi), netCost (integer INR),
-totalCost (integer INR), savings (integer INR), breakdown, pros (array of strings),
-cons (array of strings), reasoning, actionRequired.
+You are a personal finance advisor in India explaining purchase options.
+The options and every number below were already calculated correctly.
+Do NOT change, add or invent any number, provider or option.
+Return ONLY a JSON array with one object per option, in the same order:
+[{{"reasoning": "1-2 simple sentences using only the given numbers",
+   "actionRequired": "one clear next step"}}]
 User profile: {json.dumps(profile)}
 Purchase: {json.dumps(purchase)}
-Banks/cards/EMI data: {json.dumps(financial)}
-Base every number on the data given. Keep language simple.
+Options: {json.dumps([{k: r[k] for k in ("method", "provider", "netCost", "savings", "extraCost", "breakdown")} for r in recs])}
 """
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {
-                "temperature": 0.3,
-                "maxOutputTokens": 4096,
+                "temperature": 0.2,
+                "maxOutputTokens": 2048,
                 "responseMimeType": "application/json",
             },
         }
@@ -1121,17 +1256,19 @@ Base every number on the data given. Keep language simple.
             result = gemini_post(payload, timeout=45)
             txt = result["candidates"][0]["content"]["parts"][0]["text"]
             match = re.search(r"\[[\s\S]*\]", txt)
-            recs = json.loads(match.group(0)) if match else []
-            clean = [r for r in recs if isinstance(r, dict) and (r.get("netCost") or r.get("totalCost"))]
-            if clean:
-                return jsonify({"recommendations": clean[:7], "source": "gemini"}), 200
+            notes = json.loads(match.group(0)) if match else []
+            if isinstance(notes, list) and len(notes) == len(recs):
+                for rec, note in zip(recs, notes):
+                    if isinstance(note, dict):
+                        if note.get("reasoning"):
+                            rec["reasoning"] = str(note["reasoning"])
+                        if note.get("actionRequired"):
+                            rec["actionRequired"] = str(note["actionRequired"])
+                source = "computed+gemini"
         except Exception as e:
-            print("future_advisor gemini error:", e)
+            print("future_advisor gemini explain error:", e)
 
-    return jsonify({
-        "recommendations": future_fallback(profile, purchase, financial),
-        "source": "fallback",
-    }), 200
+    return jsonify({"recommendations": recs, "source": source}), 200
 
 
 if __name__ == "__main__":
