@@ -1,6 +1,12 @@
-# PayMitra Finance
+<div align="center">
 
-**Your Adaptive AI Financial Companion** — upload a bank statement PDF and
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:4F46E5,50:7C3AED,100:06B6D4&height=190&section=header&text=PayMitra%20Finance&fontSize=52&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Your%20Adaptive%20AI%20Financial%20Companion&descAlignY=58&descSize=18" width="100%" />
+
+[![Typing SVG](https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=21&pause=1000&color=6366F1&center=true&vCenter=true&width=640&lines=%F0%9F%A4%96+AI+Bank+Statement+Analysis;%F0%9F%92%B3+Smart+Credit+Card+Recommendations;%F0%9F%8F%A6+Loan+%26+Purchase+Optimisation;%E2%9C%A8+Gemini-Powered+Finance+Advisor)](https://paymitra.rajmahajan.qzz.io/)
+
+</div>
+
+Upload a bank statement PDF and
 Google Gemini extracts every transaction; PayMitra then shows spending
 analytics, recommends credit cards for your spending categories, optimizes
 loan/purchase splits, and generates AI repayment advice and offers.
@@ -10,7 +16,7 @@ loan/purchase splits, and generates AI repayment advice and offers.
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Raj_Mahajan-0A66C2?style=for-the-badge&logo=linkedin)](https://www.linkedin.com/in/rajmahajan2151/)
 [![Portfolio](https://img.shields.io/badge/Portfolio-rajportfolio.framer.ai-0055FF?style=for-the-badge)](https://rajportfolio.framer.ai/)
 
-## Live demo
+## 🚀 Live demo
 
 **https://paymitra.rajmahajan.qzz.io/**
 
@@ -28,13 +34,13 @@ You can also upload your own PDF statement (max 5 pages, 4 MB); sensitive
 details such as phone, email, PAN and card numbers are masked before AI
 processing, and the PDF is deleted after processing.
 
-## Screenshots
+## 📸 Screenshots
 
 ![PayMitra landing page](client/Screenshot%20(6382).png)
 
 ![PayMitra dashboard with spending analytics](client/Screenshot%20(6381).png)
 
-## Features
+## ✨ Features
 
 - **AI bank statement analysis** — transaction extraction (date, amount,
   category, payment method) from PDF, with image fallback for scanned pages
@@ -55,7 +61,22 @@ processing, and the PDF is deleted after processing.
 - **Graceful fallbacks** — if the AI quota is exhausted, built-in plans are
   shown instead of errors
 
-## Skills used
+## 🛠️ Skills used
+
+<div align="center">
+
+<img src="https://skillicons.dev/icons?i=react,vite,tailwind,js,python,flask,vercel,git,github,vscode&perline=10" alt="Skills" />
+
+<br/><br/>
+
+<img src="https://img.shields.io/badge/Google_Gemini-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Google Gemini" />
+<img src="https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel" />
+<img src="https://img.shields.io/badge/React_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React" />
+<img src="https://img.shields.io/badge/Flask-000000?style=for-the-badge&logo=flask&logoColor=white" alt="Flask" />
+<img src="https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind CSS" />
+<img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
+
+</div>
 
 - **Frontend:** React, Vite, React Router, Tailwind CSS, Zustand state
   management, Recharts / Chart.js data visualisation, Lucide icons,
@@ -72,7 +93,7 @@ processing, and the PDF is deleted after processing.
 - **DevOps:** Vercel (frontend + Python function on one domain),
   environment-variable configuration, Git / GitHub
 
-## Tech stack
+## 💻 Tech stack
 
 | Layer | Tech |
 |---|---|
@@ -81,7 +102,7 @@ processing, and the PDF is deleted after processing.
 | AI | Google Gemini (`gemini-2.5-flash`) |
 | Hosting | Vercel — frontend and Flask API on one domain |
 
-## Architecture
+## 🏗️ Architecture
 
 ```
 Browser (React SPA)
@@ -99,7 +120,7 @@ the Flask app running as a Vercel Python function. No separate backend
 hosting and no database are required: the demo analysis is seeded by the
 backend and your own results are kept in your browser's localStorage.
 
-## API endpoints
+## 🔌 API endpoints
 
 | Endpoint | Method | Purpose |
 |---|---|---|
@@ -114,7 +135,7 @@ backend and your own results are kept in your browser's localStorage.
 | `/api/loan_advisor_ai` | POST | Gemini loan advice + offers |
 | `/api/future_advisor` | POST | Ranked purchase recommendations |
 
-## Project structure
+## 🌳 Project structure
 
 ```
 PayMitra-Finance-Advisor/
@@ -149,7 +170,7 @@ PayMitra-Finance-Advisor/
 └── README.md
 ```
 
-## Notes
+## 📝 Notes
 
 - The demo login is a public demo gate for recruiters, not production
   authentication. AI endpoints are rate-limited and size-capped to protect
@@ -157,7 +178,7 @@ PayMitra-Finance-Advisor/
 - Card, loan and offer data is indicative, based on typical Indian bank
   reward structures, and is not financial advice.
 
-## Author
+## 👨‍💻 Author
 
 **Raj Mahajan**
 
@@ -166,6 +187,14 @@ PayMitra-Finance-Advisor/
 - LinkedIn: https://www.linkedin.com/in/rajmahajan2151/
 - Portfolio: https://rajportfolio.framer.ai/
 
-## License
+## 📄 License
 
 [MIT License](LICENSE)
+
+<div align="center">
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:06B6D4,50:7C3AED,100:4F46E5&height=110&section=footer" width="100%" />
+
+⭐ Star this repo if PayMitra helped you plan smarter ⭐
+
+</div>
