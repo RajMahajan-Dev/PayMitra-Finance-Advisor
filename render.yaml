@@ -1,10 +1,12 @@
+# Optional alternative backend hosting. The live site runs fully on
+# Vercel (see vercel.json); this file is only a fallback.
 services:
   - type: web
     name: paymitra-backend
     env: python
+    rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app
-    nixpacks:
-      apt:
-        packages:
-          - poppler-utils
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false

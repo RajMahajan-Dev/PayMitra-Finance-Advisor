@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { API_URL } from "../utils/api";
 import { useForm } from "react-hook-form";
 import { useAnalysisStore } from "../store/useAnalysisStore";
 import LoadingSpinner from "../components/LoadingSpinner";
@@ -75,7 +76,7 @@ export default function AIAdvisor() {
 
   async function fetchRecommendedCards(category_summary) {
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/recommend_cards`, {
+      const res = await fetch(`${API_URL}/recommend_cards`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ category_summary }),
@@ -136,7 +137,7 @@ export default function AIAdvisor() {
         summary,
       };
 
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/loan_advisor_ai`, {
+      const res = await fetch(`${API_URL}/loan_advisor_ai`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -148,8 +149,6 @@ export default function AIAdvisor() {
     } catch {
       setError("Failed to reach loan advisor backend.");
     } finally {
-      const elapsed = Date.now() - start;
-      if (elapsed < 5000) await sleep(5000 - elapsed);
       setAiLoading(false);
     }
   }
@@ -267,9 +266,24 @@ export default function AIAdvisor() {
           <div className="text-2xl font-bold">{formatINR(monthlyOutgo)}</div>
         </div>
 
-        {/* PREMIUM CREDIT CARD SUGGESTIONS */}
-        {/* (FULL DESIGN FROM PREVIOUS MESSAGE INCLUDED HERE) */}
-        {/* ✨ *** PASTE THE FULL PREMIUM CARD BLOCK HERE *** ✨ */}
+        {/* CREDIT CARD SUGGESTIONS */}
+        <div className="rounded-2xl shadow-lg bg-white dark:bg-gray-900 p-6 border">
+          <div className="text-lg font-semibold">Recommended Credit Cards</div>
+          {cardRecs.length === 0 ? (
+            <p className="mt-2 text-gray-600 text-sm">
+              Run the advisor to see card picks matched to your spending.
+            </p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {cardRecs.map((card, i) => (
+                <div key={i} className="border rounded-xl p-4 bg-gray-50 dark:bg-gray-800">
+                  <div className="font-semibold">{card.bank} — {card.name}</div>
+                  <div className="text-sm text-gray-600 mt-1">{card.description}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* AI LOAN ADVISOR */}

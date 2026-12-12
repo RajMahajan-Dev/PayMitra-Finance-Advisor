@@ -3,6 +3,8 @@ import logo from "../assets/icons/logo-ind.png"
 import handBg from "../assets/icons/handhero3.png"
 import iphone from "../assets/icons/phone.webp";
 import decisions from "../assets/icons/decisions.png";
+import AiStatusBadge from "../components/AiStatusBadge";
+import { DEMO_EMAIL, DEMO_PASSWORD } from "../utils/auth";
 
 const ExpenseAIPage = () => {
     const NavLink = ({ children, href }) => (
@@ -32,7 +34,7 @@ const ExpenseAIPage = () => {
                         </div>
 
                         <a
-                            href="/app"
+                            href="/login"
                             className="max-sm:hidden flex items-center space-x-2 bg-black text-white font-semibold py-3 px-6 rounded-full shadow-xl hover:bg-black transition-all  transform hover:scale-95"
                         >
                             <span>Go To App</span>
@@ -56,10 +58,24 @@ const ExpenseAIPage = () => {
 
             <div className="mt-10">
                 <a
-                    href="/app"
+                    href="/login"
                     className="inline-flex items-center justify-center px-8 py-3 border border-transparent text-lg font-semibold rounded-full shadow-xl text-black bg-yellow-400 hover:bg-yellow-400 transition-all  transform hover:scale-95"
                 >
                     Go To App
+                </a>
+            </div>
+
+            <div className="mt-8 mx-auto max-w-md bg-white rounded-2xl shadow-lg border border-yellow-200 p-5 text-left">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <span className="font-semibold text-gray-900">Demo login for recruiters</span>
+                    <AiStatusBadge />
+                </div>
+                <p className="mt-2 text-sm text-gray-700">
+                    ID: <code className="font-mono">{DEMO_EMAIL}</code><br />
+                    Password: <code className="font-mono">{DEMO_PASSWORD}</code>
+                </p>
+                <a href="/login" className="mt-3 inline-flex items-center justify-center w-full px-6 py-3 rounded-xl bg-black text-white font-semibold hover:scale-[1.01] transition">
+                    Open demo
                 </a>
             </div>
 
@@ -85,7 +101,7 @@ const ExpenseAIPage = () => {
                     </p>
 
 
-                    <a href="/app" className="mt-10 inline-flex items-center bg-black text-white font-semibold py-3 px-6 rounded-full shadow-xl hover:bg-black transition-all  transform hover:scale-95">
+                    <a href="/login" className="mt-10 inline-flex items-center bg-black text-white font-semibold py-3 px-6 rounded-full shadow-xl hover:bg-black transition-all  transform hover:scale-95">
                         Go To App
                     </a>
                 </div>
@@ -100,10 +116,10 @@ const ExpenseAIPage = () => {
                     <div className="absolute bottom-[-30px] lg:-left-20 lg:bottom-[30px] bg-white/90 border shadow-2xl rounded-2xl p-6 w-[300px]">
                         <h4 className="text-sm font-semibold text-gray-900 mb-4">Products</h4>
                         <div className="space-y-2 text-sm text-gray-700">
-                            <div className="flex justify-between"><span>Cover</span><span>₦13,000.00</span></div>
-                            <div className="flex justify-between"><span>French toast</span><span>₦5,200.00</span></div>
-                            <div className="flex justify-between"><span>Tea infusion</span><span>₦0.00</span></div>
-                            <div className="flex justify-between"><span>Crackers</span><span>₦0.00</span></div>
+                            <div className="flex justify-between"><span>Shopping</span><span>₹22,493</span></div>
+                            <div className="flex justify-between"><span>Groceries</span><span>₹11,300</span></div>
+                            <div className="flex justify-between"><span>Bills</span><span>₹6,007</span></div>
+                            <div className="flex justify-between"><span>Food</span><span>₹3,375</span></div>
                         </div>
                     </div>
                 </div>
@@ -124,8 +140,8 @@ const ExpenseAIPage = () => {
                     </p>
 
 
-                    <a href="#" className="mt-10 inline-flex items-center bg-yellow-400 text-black font-semibold py-3 px-8 rounded-full shadow-xl hover:bg-yellow-500 transition">
-                        Download app
+                    <a href="/login" className="mt-10 inline-flex items-center bg-yellow-400 text-black font-semibold py-3 px-8 rounded-full shadow-xl hover:bg-yellow-500 transition">
+                        Try the demo
                     </a>
                 </div>
 
@@ -137,6 +153,56 @@ const ExpenseAIPage = () => {
         </section>
     );
 
+
+
+    /* ---------------------------- HOW IT WORKS ---------------------------- */
+    const HowItWorks = () => (
+        <section className="w-full bg-white py-20 px-6">
+            <div className="max-w-5xl mx-auto">
+                <h2 className="text-4xl font-semibold font-worksans text-gray-900 text-center">
+                    How PayMitra works
+                </h2>
+                <p className="mt-4 text-lg text-gray-600 text-center max-w-2xl mx-auto">
+                    React frontend and Flask backend run together on Vercel.
+                    Google Gemini reads your bank statement and generates the advice.
+                </p>
+                <div className="mt-12 grid md:grid-cols-3 gap-6 text-left">
+                    <div className="rounded-2xl border border-gray-200 p-6 shadow-sm">
+                        <div className="text-sm font-semibold text-indigo-600">STEP 1</div>
+                        <h3 className="mt-2 text-xl font-semibold text-gray-900">Upload statement</h3>
+                        <p className="mt-2 text-gray-600">
+                            Upload a PDF bank statement, or use the built-in sample.
+                            Sensitive details like phone, email and card numbers are masked before AI processing.
+                        </p>
+                    </div>
+                    <div className="rounded-2xl border border-gray-200 p-6 shadow-sm">
+                        <div className="text-sm font-semibold text-indigo-600">STEP 2</div>
+                        <h3 className="mt-2 text-xl font-semibold text-gray-900">Gemini extracts</h3>
+                        <p className="mt-2 text-gray-600">
+                            Gemini extracts every transaction with date, amount, category
+                            and payment method. Flask computes totals, category and monthly summaries.
+                        </p>
+                    </div>
+                    <div className="rounded-2xl border border-gray-200 p-6 shadow-sm">
+                        <div className="text-sm font-semibold text-indigo-600">STEP 3</div>
+                        <h3 className="mt-2 text-xl font-semibold text-gray-900">Get advice</h3>
+                        <p className="mt-2 text-gray-600">
+                            See spending charts, best credit cards for your categories,
+                            a loan optimizer, and AI-generated repayment actions and offers.
+                        </p>
+                    </div>
+                </div>
+                <div className="mt-10 flex flex-wrap justify-center gap-3 text-sm">
+                    <span className="px-3 py-1 rounded-full bg-gray-100 border">React + Vite</span>
+                    <span className="px-3 py-1 rounded-full bg-gray-100 border">Flask API</span>
+                    <span className="px-3 py-1 rounded-full bg-gray-100 border">Google Gemini</span>
+                    <span className="px-3 py-1 rounded-full bg-gray-100 border">Vercel</span>
+                    <a href="https://github.com/RajMahajan-Dev/PayMitra-Finance-Advisor" target="_blank" rel="noreferrer" className="px-3 py-1 rounded-full bg-black text-white">GitHub repo</a>
+                    <a href="https://www.linkedin.com/in/rajmahajan2151/" target="_blank" rel="noreferrer" className="px-3 py-1 rounded-full bg-indigo-600 text-white">LinkedIn</a>
+                </div>
+            </div>
+        </section>
+    );
 
     /* -------------------------------- FOOTER -------------------------------- */
     const Footer = () => (
@@ -173,6 +239,7 @@ const ExpenseAIPage = () => {
             <HeroSection />
             <DecisionSection />
             <DarkHero />
+            <HowItWorks />
             <Footer />
         </div>
     );

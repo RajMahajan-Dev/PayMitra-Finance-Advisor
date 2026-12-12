@@ -1,5 +1,6 @@
 // src/pages/Dashboard.jsx
 import { useForm } from "react-hook-form";
+import { API_URL } from "../utils/api";
 
 import { useState } from "react";
 
@@ -41,7 +42,7 @@ const Dashboard = () => {
     setFormValues(data);
 
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/recommendations`, {
+      const res = await fetch(`${API_URL}/recommendations`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),

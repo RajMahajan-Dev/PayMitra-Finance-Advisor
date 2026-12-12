@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { API_URL } from "../utils/api";
 import InputForm from './InputForm';
 import NormalCostSummary from './NormalCostSummary';
 import ResultsGrid from './ResultsGrid';
@@ -15,8 +16,10 @@ const Dashboard = () => {
   useEffect(() => {
     const loadLatest = async () => {
       try {
-        setStatus("Loading your last analysis...");
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/latest_optimizer_analysis`);
+        const saved = localStorage.getItem("paymitra_optimizer");
+        if (saved) { setResults(JSON.parse(saved)); return; }
+        setStatus("Loading demo analysis...");
+        const res = await fetch(`${API_URL}/latest_optimizer_analysis`);
         if (res.ok) {
           const data = await res.json();
           if (data?.result) setResults(data.result);
@@ -36,17 +39,18 @@ const Dashboard = () => {
     setStatus("Analyzing best split and strategies...");
     
     try {
-      const response = await axios.post(`${import.meta.env.VITE_API_URL}/bestsplit`, {
+      const response = await axios.post(`${API_URL}/bestsplit`, {
         item_cost: formData.itemCost,
         cash: formData.cash,
         tenure: formData.tenure
       });
       
       setResults(response.data);
+      try { localStorage.setItem("paymitra_optimizer", JSON.stringify(response.data)); } catch {}
       setStatus("Saving your analysis...");
       // Persist the result to backend MongoDB
       try {
-        await fetch(`${import.meta.env.VITE_API_URL}/save_optimizer_analysis`, {
+        await fetch(`${API_URL}/save_optimizer_analysis`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

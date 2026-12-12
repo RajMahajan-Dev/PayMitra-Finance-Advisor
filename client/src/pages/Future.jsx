@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { API_URL } from '../utils/api';
 import {
   CreditCard, Building2, Wallet, Sparkles, TrendingUp, AlertCircle, Download, History,
   PieChart, Target, Zap, Shield, Award, ChevronDown, ChevronUp, Info, X, DollarSign, Calendar, Percent
@@ -81,27 +82,23 @@ export default function FinancialAdvisorPro() {
 
   const loadHistory = async () => {
     try {
-      const result = await window.storage.list("analysis:");
-      if (result?.keys) {
-        const out = [];
-        for (const key of result.keys.slice(-5)) {
-          const raw = await window.storage.get(key);
-          if (raw) out.push(JSON.parse(raw.value));
-        }
-        setHistory(out.reverse());
-      }
+      const raw = localStorage.getItem("paymitra_future_history");
+      if (raw) setHistory(JSON.parse(raw).slice(-5).reverse());
     } catch {}
   };
 
   const saveHistory = async (analysis) => {
     try {
-      const timestamp = Date.now();
-      await window.storage.set(`analysis:${timestamp}`, JSON.stringify({
-        timestamp,
+      const entry = {
+        timestamp: Date.now(),
         recommendations: analysis,
         userProfile,
         purchaseDetails
-      }));
+      };
+      const raw = localStorage.getItem("paymitra_future_history");
+      const all = raw ? JSON.parse(raw) : [];
+      all.push(entry);
+      localStorage.setItem("paymitra_future_history", JSON.stringify(all.slice(-10)));
       await loadHistory();
     } catch {}
   };
@@ -133,52 +130,35 @@ export default function FinancialAdvisorPro() {
   };
 
   //---------------------------------------------------------
-  // API CALL TO LLM (Claude)
+  // API CALL TO GEMINI (via PayMitra backend)
   //---------------------------------------------------------
   const generateAdvancedRecommendations = async () => {
     if (!purchaseDetails.amount || !userProfile.cash) {
-      alert("Please enter purchase & cash");
+      alert("Please enter purchase amount and available cash");
       return;
     }
     setIsLoading(true);
 
     try {
-      const system = "You are a powerful financial advisor AI.";
-      const prompt = `
-Return EXACTLY 7 recommendations in JSON.
-User Cash: ${userProfile.cash}
-Income: ${userProfile.monthlyIncome}
-Credit Score: ${userProfile.creditScore}
-Purchase: ${purchaseDetails.amount}
-Banks: ${JSON.stringify(FINANCIAL_DATA.banks)}
-Cards: ${JSON.stringify(FINANCIAL_DATA.creditCards)}
-EMIs: ${JSON.stringify(FINANCIAL_DATA.emiProviders)}
-ONLY RETURN JSON ARRAY.
-      `;
-
-      const response = await fetch("https://api.anthropic.com/v1/messages", {
+      const response = await fetch(`${API_URL}/future_advisor`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: "claude-sonnet-4-20250514",
-          max_tokens: 4000,
-          messages: [
-            { role: "user", content: system },
-            { role: "assistant", content: "Understood." },
-            { role: "user", content: prompt }
-          ]
+          userProfile,
+          purchaseDetails,
+          financialData: FINANCIAL_DATA,
         })
       });
 
       const data = await response.json();
-      const text = data.content?.[0]?.text || "";
-      const clean = text.replace(/```json/g, "").replace(/```/g, "").trim();
-      const jsonData = JSON.parse(clean.match(/\[[\s\S]*\]/)[0]);
+      if (!response.ok) throw new Error(data.error || "AI advisor failed");
+      const jsonData = data.recommendations || [];
+      if (!jsonData.length) throw new Error("No recommendations generated");
 
       setRecommendations(jsonData);
+      setActiveTab("recommendations");
 
-      // Compute analytics
-      const avg = jsonData.reduce((a, r) => a + (r.netCost || r.totalCost), 0) / jsonData.length;
+      const avg = jsonData.reduce((a, r) => a + (r.netCost || r.totalCost || 0), 0) / jsonData.length;
       setAnalytics({
         avgCost: avg,
         bestSavings: Math.max(...jsonData.map(x => x.savings || 0)),
@@ -186,12 +166,11 @@ ONLY RETURN JSON ARRAY.
         emiOptions: jsonData.filter(x => x.type === "emi").length
       });
 
-      // Save data
       await saveHistory(jsonData);
 
     } catch (err) {
       console.error(err);
-      alert("AI failed.");
+      alert(err.message || "AI failed. Please check your connection and try again.");
     }
     setIsLoading(false);
   };

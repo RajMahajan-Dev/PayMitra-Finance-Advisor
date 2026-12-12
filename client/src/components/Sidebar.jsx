@@ -1,7 +1,8 @@
 // src/components/Sidebar.jsx
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { logout } from '../utils/auth';
 import { Home, FileText, BarChart2, ChevronLeft, ChevronRight, BrainCircuit, Users, GitCompare, BarChart3, Lightbulb, Settings } from 'lucide-react';
 
 
@@ -38,12 +39,13 @@ const Sidebar = () => {
     //     { to: "/settings", label: "Settings", icon: <FaCog /> },
     // ];
 
+    const navigate = useNavigate();
     const navItems = [
         { to: "/app", label: "Dashboard", icon: <Home size={20} /> },
-
-        { to: "/advisor", label: "AI Advisor", icon: <GitCompare size={20} /> },
         { to: "/upload", label: "Spending Tracker", icon: <BarChart3 size={20} /> },
-
+        { to: "/advisor", label: "Loan Planner", icon: <GitCompare size={20} /> },
+        { to: "/mvp", label: "AI Advisor", icon: <BrainCircuit size={20} /> },
+        { to: "/future", label: "Future Advisor", icon: <Lightbulb size={20} /> },
         { to: "/settings", label: "Settings", icon: <Settings size={20} /> },
     ];
 
@@ -119,7 +121,7 @@ const Sidebar = () => {
 
             {/* Logout */}
             <div className="p-4 border-t border-white/20">
-                <button className="flex items-center gap-3 p-3 rounded-md w-full hover:bg-white hover:text-purple-700 transition">
+                <button onClick={() => { logout(); navigate("/login"); }} className="flex items-center gap-3 p-3 rounded-md w-full hover:bg-white hover:text-purple-700 transition">
                     <FaSignOutAlt />
                     {!collapsed && <span>Logout</span>}
                 </button>

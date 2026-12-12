@@ -25,6 +25,7 @@ import MonthlyLineChart from "../components/MonthlyLineChart";
 import MaskedChartPlaceholder from "../components/MaskedChartPlaceholder";
 import WeeklyDebitCreditChart from "../components/WeeklyDebitCreditChart";
 import { useAnalysisStore } from "../store/useAnalysisStore";
+import AiStatusBadge from "../components/AiStatusBadge";
 
 const SummaryCard = ({ title, value, icon: Icon, color }) => (
     <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-lg border border-gray-200 dark:border-gray-700 transform hover:scale-105 transition-all duration-300">
@@ -77,10 +78,10 @@ const DashboardHome = () => {
         },
 
         {
-            title: "Future Lock",
-            desc: "Auto-classify spending, detect patterns, identify overspending categories.",
+            title: "AI Advisor",
+            desc: "Gemini-powered loan advice, card picks and current offers for your spending.",
             icon: BarChart3,
-            link: "/expenses",
+            link: "/mvp",
         },
 
     ];
@@ -109,6 +110,9 @@ const DashboardHome = () => {
                         Analyze My Finances
                         <ArrowRight size={20} />
                     </Link>
+                    <div className="mt-6 flex justify-center">
+                        <AiStatusBadge />
+                    </div>
                 </div>
             </section>
 
@@ -220,7 +224,7 @@ const DashboardHome = () => {
                 </h2>
 
                 <Link
-                    to="/recommendations"
+                    to="/mvp"
                     className="inline-flex items-center gap-2 px-8 py-4 bg-black text-white font-semibold rounded-full shadow-lg hover:bg-gray-900 transition-all duration-300 transform hover:scale-105"
                 >
                     Get Personalized Recommendations

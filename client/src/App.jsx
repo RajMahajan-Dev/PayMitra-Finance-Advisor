@@ -1,6 +1,8 @@
 // src/App.jsx
 import { useEffect,useState } from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import Login from "./pages/Login";
+import { isLoggedIn } from "./utils/auth";
 import Layout from "./components/Layout";
 
 import Future from "./pages/Future"
@@ -9,9 +11,7 @@ import Home from "./home/home";
 
 // Importing pages
 import Dashboard from "./pages/DashboardMain";
-import Compare from "./pages/Compare";
 
-import Analytics from "./pages/Analytics";
 // import AIAdvisor from "./pages/AIAdvisor";
 // import Admin from "./pages/Admin";
 import Settings from "./pages/Settings";
@@ -28,6 +28,9 @@ import MVP from "./LoanPlanner/Dashboard"
 // import UPform from "./pages/GetInfo"
 import UPform from "./pages/UPForm"
 
+
+const ProtectedLayout = () =>
+  isLoggedIn() ? <Layout /> : <Navigate to="/login" replace />;
 
 const App = () => {
   const [phase, setPhase] = useState(0);
@@ -50,8 +53,9 @@ const App = () => {
       <Routes>
 
           <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
 
-        <Route element={<Layout />}>
+        <Route element={<ProtectedLayout />}>
           <Route path="/app" element={<Dashboard />} />
           <Route path="/advisor" element={<MVP />} />
           <Route path="/future" element={<Future />} />
@@ -59,9 +63,7 @@ const App = () => {
 
           
           {/* <Route path="/recommendation" element={<AIAdvisor />} /> */}
-          <Route path="/compare" element={<Compare />} />
       
-          <Route path="/analytics" element={<Analytics />} />
           {/* <Route path="/admin" element={<Admin />} /> */}
    
           <Route path="/settings" element={<Settings />} />

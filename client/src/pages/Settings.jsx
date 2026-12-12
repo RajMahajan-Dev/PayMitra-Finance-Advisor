@@ -1,59 +1,50 @@
-import React, { useState } from "react";
-import { Sun, Moon, Monitor, Database, RefreshCcw, Brain, Settings2 } from "lucide-react";
-import { useTheme } from "../hooks/useTheme"; // adjust path if needed
-
+import React, { useEffect, useState } from "react";
+import { Sun, Moon, Database, RefreshCcw, Brain, Settings2, User, LogOut } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { useTheme } from "../hooks/useTheme";
+import { API_URL } from "../utils/api";
+import { DEMO_EMAIL, logout } from "../utils/auth";
+import AiStatusBadge from "../components/AiStatusBadge";
 
 const Settings = () => {
-  // const [theme, setTheme] = useState("system");
-  // const [theme, setTheme] = useState("light");
-
-
   const { theme, toggleTheme } = useTheme();
+  const navigate = useNavigate();
+  const [health, setHealth] = useState(null);
+  const [checking, setChecking] = useState(false);
 
-  
-  const [apiStatus, setApiStatus] = useState("Connected");
-  const [modelVersion, setModelVersion] = useState("v1.2 - EEG-Meditation");
+  const checkBackend = async () => {
+    setChecking(true);
+    try {
+      const res = await fetch(`${API_URL}/health`);
+      setHealth(await res.json());
+    } catch {
+      setHealth({ status: "offline", ai_configured: false });
+    } finally {
+      setChecking(false);
+    }
+  };
 
-  // const handleThemeChange = (mode) => {
-  //   setTheme(mode);
-  //   // document.documentElement.classList.toggle("dark", mode === "dark");
-  //   document.documentElement.classList.toggle("dark", mode === "dark");
-  // };
+  useEffect(() => { checkBackend(); }, []);
 
   const handleThemeChange = (mode) => {
-    if (mode === "light") {
-      toggleTheme("light");
-    } else if (mode === "dark") {
-      toggleTheme("dark");
-    } else {
-      // system mode
+    if (mode === "light") toggleTheme("light");
+    else if (mode === "dark") toggleTheme("dark");
+    else {
       const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
       toggleTheme(systemDark ? "dark" : "light");
     }
   };
 
-
-  const handleModelRefresh = () => {
-    alert("Model reloaded successfully (demo)!");
-  };
-
-  const handleBackendCheck = () => {
-    setApiStatus("Checking...");
-    setTimeout(() => setApiStatus("Connected"), 1000);
-  };
-
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-8">
       <div className="max-w-5xl mx-auto space-y-10">
-        {/* Header */}
         <div className="flex items-center gap-3 mb-6">
           <Settings2 className="w-8 h-8 text-indigo-600 dark:text-indigo-400" />
           <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-            Dashboard Settings
+            PayMitra Settings
           </h1>
         </div>
 
-        {/* Theme Selection */}
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-6">
           <h2 className="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200 flex items-center gap-2">
             <Sun className="w-5 h-5 text-yellow-500" /> Theme Preference
@@ -70,77 +61,64 @@ const Settings = () => {
               >
                 {mode === "light" && <Sun size={18} />}
                 {mode === "dark" && <Moon size={18} />}
-                {mode === "system" && <Monitor size={18} />}
+                {mode === "system" && <Settings2 size={18} />}
                 {mode.charAt(0).toUpperCase() + mode.slice(1)}
               </button>
             ))}
           </div>
         </div>
 
-        {/* API Connection & Model Info */}
         <div className="grid md:grid-cols-2 gap-6">
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-6">
             <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2 mb-3">
               <Database className="w-5 h-5 text-green-500" /> Backend Connection
             </h2>
             <p className="text-gray-600 dark:text-gray-300 mb-4">
-              Flask server endpoint: <code className="bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">http://localhost:8000/api</code>
+              Flask API on this domain: <code className="bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">/api/health</code>
             </p>
-            <div className="flex justify-between items-center">
-              <span
-                className={`text-sm font-semibold ${apiStatus === "Connected" ? "text-green-600" : "text-yellow-500"
-                  }`}
-              >
-                {apiStatus}
-              </span>
+            <div className="flex items-center justify-between">
+              <AiStatusBadge />
               <button
-                onClick={handleBackendCheck}
+                onClick={checkBackend}
                 className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all"
               >
-                <RefreshCcw size={18} /> Check Status
+                <RefreshCcw size={18} /> {checking ? "Checking..." : "Check Status"}
               </button>
             </div>
+            {health && (
+              <p className="text-sm text-gray-500 mt-3">
+                Status: {health.status}
+                {health.model ? ` · Model: ${health.model}` : ""}
+              </p>
+            )}
           </div>
 
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-6">
             <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2 mb-3">
-              <Brain className="w-5 h-5 text-purple-500" /> Model Settings
+              <Brain className="w-5 h-5 text-purple-500" /> AI Model
             </h2>
-            <p className="text-gray-600 dark:text-gray-300 mb-4">
-              Current ML model: <span className="font-semibold">{modelVersion}</span>
+            <p className="text-gray-600 dark:text-gray-300">
+              Google Gemini powers statement extraction, the AI loan advisor
+              and Future Advisor recommendations. If the AI quota is
+              exhausted, built-in fallback plans are shown instead of errors.
             </p>
-            <button
-              onClick={handleModelRefresh}
-              className="flex items-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-all"
-            >
-              <RefreshCcw size={18} /> Reload Model
-            </button>
           </div>
         </div>
 
-        {/* Project & Data Settings */}
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-6">
           <h2 className="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200 flex items-center gap-2">
-            <Brain className="w-5 h-5 text-blue-500" /> Project Overview
+            <User className="w-5 h-5 text-blue-500" /> Demo Account
           </h2>
-          <div className="grid md:grid-cols-2 gap-4">
-            <div className="bg-blue-50 dark:bg-blue-900/30 rounded-lg p-4">
-              <p className="text-blue-700 dark:text-blue-300 font-semibold">Project Title</p>
-              <p className="text-gray-800 dark:text-gray-200">EEG and Meditation — Brainwave Analysis</p>
-            </div>
-            <div className="bg-green-50 dark:bg-green-900/30 rounded-lg p-4">
-              <p className="text-green-700 dark:text-green-300 font-semibold">Active Model Accuracy</p>
-              <p className="text-gray-800 dark:text-gray-200">65.7%</p>
-            </div>
-            <div className="bg-yellow-50 dark:bg-yellow-900/30 rounded-lg p-4">
-              <p className="text-yellow-700 dark:text-yellow-300 font-semibold">Last Update</p>
-              <p className="text-gray-800 dark:text-gray-200">October 25, 2025</p>
-            </div>
-            <div className="bg-indigo-50 dark:bg-indigo-900/30 rounded-lg p-4">
-              <p className="text-indigo-700 dark:text-indigo-300 font-semibold">Data Groups</p>
-              <p className="text-gray-800 dark:text-gray-200">HTR, CTR, TM, VIP, SNY</p>
-            </div>
-          </div>
+          <p className="text-gray-600 dark:text-gray-300 mb-4">
+            You are using the public demo account <code className="bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">{DEMO_EMAIL}</code>.
+            Your analysis is saved only in this browser.
+          </p>
+          <button
+            onClick={() => { logout(); navigate("/login"); }}
+            className="flex items-center gap-2 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-900 transition-all"
+          >
+            <LogOut size={18} /> Logout
+          </button>
         </div>
       </div>
     </div>
